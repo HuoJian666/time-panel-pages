@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>时间面板</title>
+<style>
+* {box-sizing:border-box}
+:root {
+  color-scheme:light dark;
+  --bg:#fcfefd; --ink:#183d41; --sub:#556d75; --accent:#047970; --track:#dfebe8;
+  --sky:#cce9ec; --haze:#fff0d3; --sun:#ffac57; --cloud:#fff;
+  --sea:#94d6d4; --deep:#50a9b0; --glint:#fff7d6; --far:#97b9ba; --mid:#55999b;
+  --land:#225967; --grass:#387e80; --shadow:#163c4d; --roof:#e6744f; --wall:#fff8e7;
+}
+:root.dark {color-scheme:dark;
+  --bg:#14232e; --ink:#eff8fa; --sub:#aac3cc; --accent:#78ded1; --track:#344c58;
+  --sky:#1b3454; --haze:#80678a; --sun:#ffe4b1; --cloud:#a9bdd1;
+  --sea:#315a79; --deep:#1d4056; --glint:#ffe2b3; --far:#4b5276; --mid:#304866;
+  --land:#122c40; --grass:#255267; --shadow:#0b1d30; --roof:#e78166; --wall:#ebdac8;
+}
+body{margin:0;font:14px/1.4 "Noto Sans SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{
+  display:grid;grid-template-columns:clamp(95px,29vw,210px) 1fr;
+  height:clamp(160px,100vh,198px);overflow:hidden;border-radius:16px;
+  background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px #52979521
+}
+.calendar{position:relative;isolation:isolate;overflow:hidden;text-align:center;
+  background:var(--sky);padding-top:clamp(8px,7vh,17px);font-size:clamp(10px,2.65vw,14px);font-weight:500;letter-spacing:1px}
+#day{font:500 clamp(28px,7vw,36px)/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-1px}
+#weekday{letter-spacing:2px}
+.calendar svg{position:absolute;bottom:0;right:-5px;height:52%;width:auto;min-width:calc(100% + 5px);z-index:-1}
+.content{position:relative;margin:0 clamp(14px,5.4vw,45px);align-self:center;height:100%}
+.timer{position:absolute;top:11%;white-space:nowrap}
+.target{display:flex;align-items:center;color:var(--sub);font-size:clamp(12px,3vw,16px)}
+.target svg{color:#e67842;margin-right:7px}
+#goal{color:var(--ink);font-weight:600;margin:0 4px}
+.count{display:flex;gap:clamp(6px,3.2vw,18px);margin-top:6px;font-size:clamp(17px,5.2vw,28px);font-weight:500}
+.count small{font-size:.54em;font-weight:400;color:var(--sub);margin-left:.28em}
+.count span:last-child,.count span:last-child small{color:var(--accent)}
+.progress{position:absolute;bottom:10%;width:100%;font-size:clamp(10px,2.6vw,13px)}
+.track{height:4px;background:var(--track);border-radius:4px;position:relative}
+#clock{position:absolute;left:clamp(1.3em,var(--position),100% - 1.3em);bottom:12px;transform:translateX(-50%);
+  font:600 clamp(13px,3.1vw,16px) "Segoe UI",sans-serif;color:var(--accent)}
+.bar{position:relative;width:var(--position);height:100%;border-radius:inherit;background:var(--accent)}
+.bar::after{content:"";position:absolute;right:-4.5px;top:-2.5px;width:9px;height:9px;background:inherit;box-shadow:0 0 0 1.5px var(--bg);border-radius:50%}
+footer{display:flex;justify-content:space-between;font-family:"Segoe UI","Noto Sans SC",sans-serif;color:var(--sub);margin-top:9px}
+#percent{font-weight:500;color:var(--accent)}
+#idle{text-align:center;position:absolute;top:50%;transform:translateY(-50%);width:100%;font:500 30px "Segoe UI",sans-serif}
+@media(max-width:375px){
+  .content{margin:0 13px}
+  .count{gap:7px}
+  .calendar svg{right:-12px;height:47%}
+  .calendar{letter-spacing:0}
+}
+@media(max-width:300px){
+  main{grid-template-columns:76px 1fr}
+  .content{margin:0 8px}
+  .target svg{display:none}
+  .count{gap:4px;font-size:15px}
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="calendar" aria-label="日历">
+    <div id="month"></div><div id="day"></div><div id="weekday"></div>
+    <svg aria-hidden="true" viewBox="0 0 420 200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1"><stop stop-color="var(--sky)"/><stop offset="1" stop-color="var(--haze)"/></linearGradient>
+        <linearGradient id="water" x2="0" y2="1"><stop stop-color="var(--sea)"/><stop offset="1" stop-color="var(--deep)"/></linearGradient>
+      </defs>
+      <path fill="url(#sky)" d="M0 0H420V132H0Z"/>
+      <g fill="var(--sun)"><circle cx="241" cy="89" r="58" opacity=".09"/><circle cx="241" cy="89" r="41" opacity=".16"/><circle cx="241" cy="89" r="29"/></g>
+      <path fill="var(--cloud)" opacity=".62" d="M55 63q9-6 24-5 7-12 23-7 20-28 47 1 17-2 23 8l23 3ZM262 39l14-3q8-10 18-7 14-18 33 3 9-1 19 7ZM145 89l24-4 44 4Z"/>
+      <path fill="var(--far)" d="M0 110L64 93 115 103 150 96 192 116 212 121 235 122 285 102 310 106 368 84 420 93V135H0Z"/>
+      <path fill="var(--mid)" d="M0 108L64 113 102 104 178 122 219 129 290 118 323 108 382 100 420 79V133H0Z"/>
+      <path fill="url(#water)" d="M0 128H420V200H0Z"/>
+      <g fill="none" stroke-linecap="round">
+        <path transform="translate(15 0)" stroke="var(--glint)" stroke-width="2.5" opacity=".9" d="M201 129H250M213 134H236M194 139H223M229 139H247M211 144H238M219 150H245M206 155H230M224 162H237M210 171H225M225 179H233"/>
+        <path stroke="var(--cloud)" opacity=".66" stroke-width="1.6" d="M95 140h49m26 0h12m77-5h34m-48 20h18m-132 22h36m8 0h6m67 7h22m-77-20h11m67-21h29M107 154h11"/>
+        <path stroke="var(--land)" stroke-width="2.2" d="M273 53q6-1 10 5 1-7 9-9m-85-16q5 0 8 5 1-6 8-8m-61 49q4 0 7 4 1-4 6-6"/>
+      </g>
+      <g transform="translate(164 155)">
+        <path fill="var(--wall)" d="M-1-33V-5H-17Z"/><path fill="var(--roof)" d="M2-25V-5H14Z"/>
+        <path fill="var(--land)" d="M-19-3H17L11 2H-13Z"/><path fill="var(--deep)" opacity=".7" d="M-12 4H14L6 7H-8Z"/>
+      </g>
+      <g transform="translate(340 53)">
+        <path fill="var(--shadow)" d="M-1-13H1V1H-1Z"/>
+        <path fill="var(--roof)" d="M-14 6L0-5 14 6Z"/>
+        <path fill="var(--land)" d="M-11 6H11V22H-11Z"/>
+        <path fill="#ffdc83" d="M-8 8H-2V18H-8ZM1 8H8V18H1Z"/>
+        <path fill="var(--wall)" d="M-10 24H10L19 85H-19Z"/>
+        <path fill="var(--roof)" d="M-12 37H12L14 50H-14ZM-16 63H16L18 76H-18Z"/>
+        <path fill="var(--land)" opacity=".23" d="M4 24H10L19 85H7Z"/>
+        <path fill="var(--shadow)" d="M-15 20H15V25H-15ZM-2 29H2V35H-2ZM-2 54H2V60H-2ZM-3 73H3V84H-3Z"/>
+        <path fill="var(--wall)" d="M-46 72H-15V87H-46Z"/><path fill="var(--roof)" d="M-51 73L-40 63H-15V73Z"/>
+        <path fill="var(--shadow)" d="M-40 76H-35V82H-40ZM-28 76H-23V82H-28Z"/>
+      </g>
+      <path fill="var(--grass)" d="M261 154L300 136 323 132 356 131 376 115 420 100V200H310Z"/>
+      <path fill="var(--land)" d="M224 200L252 182 276 177 254 164 280 147 314 141 363 148 389 129 420 124V200Z"/>
+      <path fill="var(--shadow)" d="M278 200L311 174 352 166 382 152 420 156V200ZM356 131l11-25 10 25ZM380 123l12-35 12 35ZM396 117l13-47 14 47Z"/>
+    </svg>
+  </section>
+  <section class="content" aria-label="时段倒计时">
+    <div class="timer" role="timer">
+      <div class="target"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 16h22M5 20h14M12 3v3M3.7 7.3l2 2m12.6 0 2-2"/><path d="M6.5 16a5.5 5.5 0 0 1 11 0" fill="currentColor"/></svg>距离<span id="goal"></span>还剩</div>
+      <div class="count">
+        <span><bdi id="hours"></bdi><small>小时</small></span>
+        <span><bdi id="minutes"></bdi><small>分钟</small></span>
+        <span><bdi id="seconds"></bdi><small>秒</small></span>
+      </div>
+    </div>
+    <div class="progress">
+      <div class="track"><time id="clock" aria-label="当前时间"></time><div class="bar"></div></div>
+      <footer><span id="from"></span><span id="percent"></span><span id="to"></span></footer>
+    </div>
+    <time id="idle" aria-label="当前时间" hidden></time>
+    <noscript>请在启用 JavaScript 的环境中打开此文件。</noscript>
+  </section>
+</main>
+<script>
+'use strict';
+// 按北京时间排列，每个目标也是下一时段的起点。
+const settings = {
+  theme: 'auto', accent: '',
+  countdownStart: '06:00',
+  periods: [
+    ['09:00', '早晨 9 点'],
+    ['12:00', '上午 12 点'],
+    ['13:30', '中午 1 点半'],
+    ['18:00', '下午 6 点'],
+    ['22:15', '晚上 10 点 15 分']
+  ]
+};
+const root = document.documentElement;
+const media = matchMedia('(prefers-color-scheme: dark)');
+function theme() {
+  root.classList.toggle('dark', settings.theme === 'dark' || (settings.theme === 'auto' && media.matches));
+}
+theme();
+media.addEventListener('change', theme);
+if (settings.accent) root.style.setProperty('--accent', settings.accent);
+const el = id => document.getElementById(id);
+function show(id,value) {
+  if (el(id).textContent !== value) el(id).textContent = value;
+}
+function clockSeconds(time) {
+  const [h,m] = time.split(':').map(Number);
+  return h*3600 + m*60;
+}
+const periods = settings.periods.map(([to,label],index) => {
+  const from = index ? settings.periods[index-1][0] : settings.countdownStart;
+  return {from,to,label,start:clockSeconds(from),end:clockSeconds(to)};
+});
+const timerLine = document.querySelector('.timer');
+const progress = document.querySelector('.progress');
+function render() {
+  const now = new Date(Date.now() + 8*3600000);
+  const current = now.getUTCHours()*3600 + now.getUTCMinutes()*60 + now.getUTCSeconds();
+  const clock = now.toISOString().slice(11,16);
+  show('month',`${now.getUTCFullYear()} 年 ${now.getUTCMonth()+1} 月`);
+  show('day',String(now.getUTCDate()));
+  show('weekday','星期' + '日一二三四五六'[now.getUTCDay()]);
+
+  const target = periods.find(p => current >= p.start && current < p.end);
+  timerLine.hidden = progress.hidden = !target;
+  el('idle').hidden = !!target;
+  if (!target) {
+    show('idle',clock);
+    return;
+  }
+  const left = target.end - current;
+  const percent = (current - target.start)*100/(target.end - target.start);
+  show('goal',target.label);
+  show('hours',String(Math.floor(left/3600)));
+  show('minutes',String(Math.floor(left/60)%60));
+  show('seconds',String(left%60));
+  show('clock',clock);
+  show('from',target.from);
+  show('to',target.to);
+  show('percent',`时段进度 ${Math.floor(percent)}%`);
+  progress.style.setProperty('--position',percent+'%');
+}
+let timer;
+function update() {
+  clearTimeout(timer);
+  render();
+  timer = setTimeout(update,1000 - Date.now()%1000 + 5);
+}
+document.addEventListener('visibilitychange',update);
+window.addEventListener('pageshow',update);
+update();
+</script>
+</body>
+</html>
