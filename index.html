@@ -77,6 +77,45 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   letter-spacing:0;white-space:nowrap;padding:0 7px}
 #feedback:empty{display:none}
 @media(max-width:330px){#shuffle{top:5px;right:-5px;width:24px;height:25px}.target{font-size:11px}}
+
+/* 网页嵌入版。Windows 使用原有尺寸和原生工具栏。 */
+main.compact{
+  height:110px;border-radius:12px;box-shadow:none;
+  grid-template-columns:clamp(86px,28vw,168px) 1fr;
+  background-size:min(100%,600px) 100%
+}
+.compact .calendar{padding-top:6px;font-size:clamp(10px,2.4vw,13px);letter-spacing:0}
+.compact #day,.compact #weekday{display:inline-block;vertical-align:middle}
+.compact #day{font-size:clamp(19px,4.5vw,24px);font-weight:600}
+.compact #weekday{margin-left:7px;letter-spacing:0}
+.compact .calendar svg{width:clamp(134px,146%,178px);height:auto;left:-3%;bottom:auto;
+  top:clamp(35px,110px - 19.46vw,46px)}
+.compact .content{margin:0 clamp(12px,3vw,24px)}
+.compact .timer{top:6%}
+.compact .target{font-size:clamp(11px,2.5vw,14px)}
+.compact .target svg{margin-right:5px}
+.compact .count{margin-top:2px;font-size:clamp(17px,4.5vw,23px);font-weight:600;line-height:1.2}
+.compact .count small{font-size:.58em}
+.compact .progress{bottom:6%;font-size:clamp(10px,2.3vw,12px)}
+.compact .track{height:3px}
+.compact .bar::after{width:8px;height:8px;right:-4px}
+.compact #clock{bottom:7px;font-size:clamp(11px,2.5vw,13px);left:clamp(1.45em,var(--position),100% - 1.45em)}
+.compact footer{margin-top:5px}
+.compact #idle{font-size:24px}
+.compact #nextSkin{inset:1px -6px auto auto;width:30px;height:30px;display:grid;place-items:center;border-radius:9px}
+.compact #nextSkin:hover{background:var(--track);color:var(--accent)}
+@media(max-width:360px){
+  .compact .content{margin:0 9px}
+  .compact .target svg{display:none}
+  .compact #goal{margin:0 2px}
+  .compact .count{gap:6px;font-size:16px}
+}
+@media(max-width:285px){
+  main.compact{grid-template-columns:76px 1fr}
+  .compact .target{font-size:10px}
+  .compact #nextSkin{width:24px}
+  .compact .count{gap:4px;font-size:14px}
+}
 </style>
 </head>
 <body>
@@ -1656,6 +1695,16 @@ function show(id,value) {
 const scenes = [...document.querySelectorAll('.calendar svg')];
 const storageKey = 'timepanel.skin.v1';
 const desktop = document.querySelector('meta[name="desktop-skin"]');
+if (!desktop) {
+  panel.classList.add('compact');
+  const palette = el('nextSkin');
+  palette.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 22a10 10 0 1 1 0-20c5.6 0 10 3.8 10 8.6 0 3.2-2.3 5-5.4 5H14a1.8 1.8 0 0 0-1.4 3c1.5 1.8 1 3.4-.6 3.4Z"/>
+    <circle cx="6.8" cy="11.5" r="1"/><circle cx="10.4" cy="6.9" r="1"/><circle cx="16.5" cy="8.3" r="1"/>
+  </svg>`;
+  el('shuffle').replaceWith(palette);
+}
 let skin = 0, randomDay = '', feedbackTimer;
 function feedback(text) {
   clearTimeout(feedbackTimer);
@@ -1668,8 +1717,10 @@ function applySkin() {
   const title = scenes[skin].dataset.name + ' · 点击切换皮肤';
   el('nextSkin').title = title;
   el('nextSkin').setAttribute('aria-label',title);
-  el('shuffle').setAttribute('aria-pressed',String(!!randomDay));
-  el('shuffle').title = randomDay ? '关闭每日随机，保留当前皮肤' : '开启每日随机皮肤';
+  if (desktop) {
+    el('shuffle').setAttribute('aria-pressed',String(!!randomDay));
+    el('shuffle').title = randomDay ? '关闭每日随机，保留当前皮肤' : '开启每日随机皮肤';
+  }
 }
 function chooseSkin(index,day='') {
   skin = index;
@@ -1698,7 +1749,7 @@ function restoreSkin() {
   const match = /^(\d+)(?::(\d{4}-\d\d-\d\d))?$/.exec(saved || '');
   if (match && Number(match[1]) < scenes.length) {
     skin = Number(match[1]);
-    randomDay = match[2] || '';
+    randomDay = desktop && match[2] ? match[2] : '';
   }
   applySkin();
 }
@@ -1708,7 +1759,7 @@ el('nextSkin').addEventListener('click',()=>{
   feedback(scenes[next].dataset.name);
   chooseSkin(next);
 });
-el('shuffle').addEventListener('click',()=>{
+if (desktop) el('shuffle').addEventListener('click',()=>{
   feedback(randomDay ? '随机已关闭' : '每日随机已开启');
   if (randomDay) chooseSkin(skin);
   else randomize(beijingNow().toISOString().slice(0,10));
@@ -1744,8 +1795,8 @@ function render() {
   const percent = (current - target.start)*100/(target.end - target.start);
   show('goal',target.label);
   show('hours',String(Math.floor(left/3600)));
-  show('minutes',String(Math.floor(left/60)%60));
-  show('seconds',String(left%60));
+  show('minutes',String(Math.floor(left/60)%60).padStart(desktop ? 1 : 2,'0'));
+  show('seconds',String(left%60).padStart(desktop ? 1 : 2,'0'));
   show('clock',clock);
   show('from',target.from);
   show('to',target.to);
