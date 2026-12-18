@@ -2136,7 +2136,7 @@ update();
   root.onpointerenter = ()=>clearTimeout(closing);
   root.onpointerleave = e=>{
     if (e.pointerType === 'mouse' && (mode === 'list' ||
-        (mode === 'connect' && !code.value && document.activeElement !== code))) closing = setTimeout(close,50);
+        (mode === 'connect' && !code.value && document.activeElement !== code))) closing = setTimeout(close,20);
   };
   document.addEventListener('keydown',e=>{
     if (e.key === 'Escape' && !view.hidden && !busy) {close();trigger.focus();}
