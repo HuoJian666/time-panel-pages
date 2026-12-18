@@ -1917,7 +1917,7 @@ update();
   const service = 'https://timepanel-templates.huojian686.workers.dev';
   const auth = get('tpl-auth'), code = get('tpl-code');
   let connection, entries = [], selected, mode = 'closed', busy = false;
-  let hoverOpenedAt = -Infinity, closing, request = 0, cached = false, refreshing = false;
+  let hoverOpenedAt = -Infinity, request = 0, cached = false, refreshing = false;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (saved?.url === service && typeof saved.code === 'string' && saved.code) {
@@ -1937,7 +1937,6 @@ update();
   };
 
   function screen(next, title, body) {
-    if (next !== 'list') clearTimeout(closing);
     mode = next;
     view.hidden = next === 'closed';
     countdown.hidden = !view.hidden;
@@ -2133,10 +2132,9 @@ update();
     if (view.hidden) open();
     else if (!justOpened) close();
   };
-  root.onpointerenter = ()=>clearTimeout(closing);
   root.onpointerleave = e=>{
     if (e.pointerType === 'mouse' && (mode === 'list' ||
-        (mode === 'connect' && !code.value && document.activeElement !== code))) closing = setTimeout(close,20);
+        (mode === 'connect' && !code.value && document.activeElement !== code))) close();
   };
   document.addEventListener('keydown',e=>{
     if (e.key === 'Escape' && !view.hidden && !busy) {close();trigger.focus();}
