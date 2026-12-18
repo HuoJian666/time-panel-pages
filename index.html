@@ -1917,7 +1917,7 @@ update();
   const service = 'https://timepanel-templates.huojian686.workers.dev';
   const auth = get('tpl-auth'), code = get('tpl-code');
   let connection, entries = [], selected, mode = 'closed', busy = false;
-  let opening, closing, request = 0, cached = false, refreshing = false;
+  let hoverOpenedAt = -Infinity, closing, request = 0, cached = false, refreshing = false;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (saved?.url === service && typeof saved.code === 'string' && saved.code) {
@@ -2120,17 +2120,21 @@ update();
   root.addEventListener('pointerover',trackInput);
   root.addEventListener('keydown',()=>list.classList.remove('touch-input'));
   trigger.onpointerenter = e=>{
-    if (e.pointerType === 'mouse' && view.hidden) opening = setTimeout(open,200);
+    if (e.pointerType === 'mouse' && view.hidden) {
+      hoverOpenedAt = e.timeStamp;
+      open();
+    }
   };
-  trigger.onpointerleave = ()=>clearTimeout(opening);
+  trigger.onpointerleave = ()=>{ hoverOpenedAt = -Infinity; };
   trigger.onclick = e=>{
-    clearTimeout(opening);
+    // 快速点击加号时，移入已展开列表，避免同一次点击又将它关闭。
+    const justOpened = e.pointerType === 'mouse' && e.timeStamp - hoverOpenedAt < 200;
+    hoverOpenedAt = -Infinity;
     if (view.hidden) open();
-    else close();
+    else if (!justOpened) close();
   };
   root.onpointerenter = ()=>clearTimeout(closing);
   root.onpointerleave = e=>{
-    clearTimeout(opening);
     if (e.pointerType === 'mouse' && (mode === 'list' ||
         (mode === 'connect' && !code.value && document.activeElement !== code))) closing = setTimeout(close,300);
   };
