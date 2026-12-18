@@ -1887,7 +1887,7 @@ update();
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg>
   </button>
   <section id="templates" hidden aria-label="模板管理">
-    <header><button id="tpl-back" aria-label="返回" hidden>‹</button><strong id="tpl-title">我的模板</strong>
+    <header><button id="tpl-back" aria-label="返回" hidden>‹</button><strong id="tpl-title" hidden></strong>
       <button id="tpl-add">添加模板</button><button id="tpl-settings" aria-label="连接设置" title="连接设置">⚙</button>
     </header>
     <div id="tpl-list"></div>
@@ -1944,7 +1944,8 @@ update();
     countdown.hidden = !view.hidden;
     trigger.setAttribute('aria-expanded', String(!view.hidden));
     trigger.setAttribute('aria-label', view.hidden ? '我的模板' : '返回倒计时');
-    get('tpl-title').textContent = title || '我的模板';
+    get('tpl-title').hidden = !title;
+    get('tpl-title').textContent = title || '';
     back.hidden = next === 'list' || next === 'closed' || next === 'connect' || busy;
     settings.hidden = next !== 'list' || !connection || busy;
     add.hidden = settings.hidden;
@@ -2009,7 +2010,7 @@ update();
       },'danger'));
   }
   function renderList() {
-    screen('list','我的模板',entries.length ? list : msg);
+    screen('list','',entries.length ? list : msg);
     if (!entries.length) message('还没有模板，点击「添加模板」开始收藏');
     list.replaceChildren();
     entries.forEach((item,index)=>{
@@ -2084,7 +2085,7 @@ update();
     if (!connection) return connect();
     if (cached) renderList();
     else {
-      screen('list','我的模板',msg);
+    screen('list','',msg);
       message('');
     }
     run('list');
