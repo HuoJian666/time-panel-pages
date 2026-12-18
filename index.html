@@ -134,15 +134,33 @@ main.compact{
 #templates button{flex-shrink:0;padding:0 6px}
 #templates button:hover{background:#ffffff18;color:var(--accent)}
 #templates button:disabled{opacity:.45;cursor:default}
-#templates #tpl-add,#templates #tpl-back{color:var(--accent)}
-#templates #tpl-back{font:22px/1 sans-serif}
+#templates #tpl-add{background:var(--accent);color:#10202a;font-weight:600;height:23px;border-radius:6px}
+#templates #tpl-add::before{content:"＋";margin-right:2px}
+#templates #tpl-add:hover{filter:brightness(1.12)}
+#templates #tpl-back{color:var(--accent);font:22px/1 sans-serif}
 #templates #tpl-settings{font-size:15px;color:var(--sub)}
-#tpl-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 7px;max-height:64px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--track) transparent;overscroll-behavior:contain}
-.tpl-card,#tpl-actions button,#templates input{background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff1c;border-radius:7px}
-.tpl-card{gap:0;min-width:0}
-#templates .tpl-use{flex:1 1 auto;text-align:left;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-.tpl-use svg{width:15px;height:15px;color:var(--accent);margin-right:6px;vertical-align:-3px}
-#templates .tpl-more{color:var(--sub);padding:0 7px}
+#tpl-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-height:64px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--track) transparent;overscroll-behavior:contain}
+#tpl-actions button,#templates input{background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff1c;border-radius:7px}
+.tpl-card{gap:0;min-width:0;border-radius:6px;color:white;background:color-mix(in srgb,var(--bg),var(--accent) 22%);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 46%,var(--bg))}
+.tpl-card:hover,.tpl-card:focus-within{background:color-mix(in srgb,var(--bg),var(--accent) 32%);box-shadow:inset 0 0 0 1px var(--accent)}
+#templates .tpl-card button{height:28px;padding:0;border-radius:6px}
+#templates .tpl-card button:hover{color:white;background:#ffffff0d}
+#templates .tpl-card .tpl-use{flex:1 1 auto;padding-left:8px;font-weight:600;text-align:left;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#templates .tpl-more{width:21px;font-weight:700}
+#templates .tpl-more:hover{background:#0003}
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)){
+ .tpl-card:not(:hover):not(:focus-within) .tpl-more{opacity:0;pointer-events:none}
+}
+@media(max-width:650px){
+ #templates{margin:0 6px}
+ #tpl-list{gap:4px;font-size:11px}
+ #templates .tpl-card .tpl-use{padding-left:6px}
+ #templates .tpl-more{width:17px}
+}
+@media(max-width:466px){
+ #tpl-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 #tpl-form{display:grid;gap:6px}
 #templates input{width:100%;padding:0 8px;border:0;outline-color:var(--accent)}
 #templates input::placeholder{color:var(--sub)}
@@ -155,11 +173,11 @@ main.compact{
  #templates header button{padding:0 4px}
  #templates strong{max-width:90px;font-size:12px}
  #templates{font-size:11px}
- #tpl-list{grid-template-columns:minmax(0,1fr)}
  #templates #tpl-settings{position:absolute;bottom:5px;left:63px;padding:0;width:24px;height:26px;background:#07121fcc}
 }
 @media(max-width:360px){
- #templates #tpl-add{position:absolute;left:5px;bottom:37px;background:#07121fee;padding:0 8px;height:25px}
+ #tpl-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #templates #tpl-add{position:absolute;left:5px;bottom:37px;padding:0 5px;height:25px}
  #templates #tpl-settings{left:61px}
  #templates header{max-width:calc(100% - 80px)}
  #templates #tpl-back{padding:0 2px}
@@ -2001,7 +2019,6 @@ update();
       card.className = 'tpl-card';
       const use = button(item.name,()=>run('copy',{id:item.id}),'tpl-use');
       use.title = '插入「'+item.name+'」';
-      use.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="3"/><path d="M6 10l3 3 5-6"/></svg>');
       const more = button('⋯',()=>manage(item,index),'tpl-more');
       more.setAttribute('aria-label','管理'+item.name);
       card.append(use,more);
