@@ -149,9 +149,7 @@ main.compact{
 #templates .tpl-card .tpl-use{flex:1 1 auto;padding-left:8px;font-weight:600;text-align:left;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 #templates .tpl-more{width:21px;font-weight:700}
 #templates .tpl-more:hover{background:#0003}
-@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)){
- .tpl-card:not(:hover):not(:focus-within) .tpl-more{opacity:0;pointer-events:none}
-}
+#tpl-list:not(.touch-input) .tpl-card:not(:hover):not(:has(:focus-visible)) .tpl-more{opacity:0;pointer-events:none}
 @media(max-width:650px){
  #templates{margin:0 6px}
  #tpl-list{gap:4px;font-size:11px}
@@ -2113,6 +2111,14 @@ update();
   };
   add.onclick = ()=>edit(null);
   back.onclick = open;
+  // 内嵌浏览器可能同时报告触屏和鼠标，按实际输入方式切换菜单。
+  function trackInput(e) {
+    if (e.pointerType) list.classList.toggle('touch-input',e.pointerType !== 'mouse');
+  }
+  root.addEventListener('pointerdown',trackInput);
+  root.addEventListener('pointermove',trackInput);
+  root.addEventListener('pointerover',trackInput);
+  root.addEventListener('keydown',()=>list.classList.remove('touch-input'));
   trigger.onpointerenter = e=>{
     if (e.pointerType === 'mouse' && view.hidden) opening = setTimeout(open,200);
   };
