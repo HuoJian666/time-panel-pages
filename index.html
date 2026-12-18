@@ -2050,6 +2050,7 @@ update();
         return;
       }
       if (!res.ok || !Array.isArray(reply.items)) throw new Error(reply.error || '无法同步模板');
+      if (op === 'copy' && !reply.copyId) throw new Error('插入未确认，请先检查 Notion，勿重复插入');
       busy = false;
       if (op === 'connect') connection = config;
       if (reading && cached && JSON.stringify(entries) === JSON.stringify(reply.items)) return;
