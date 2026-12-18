@@ -1902,10 +1902,16 @@ update();
   const service = 'https://timepanel-templates.huojian686.workers.dev';
   const auth = get('tpl-auth'), code = get('tpl-code');
   let connection, entries = [], selected, mode = 'closed', busy = false;
-  let opening, closing, request = 0;
+  let opening, closing, request = 0, cached = false, refreshing = false;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
-    if (saved?.url === service && typeof saved.code === 'string' && saved.code) connection = saved;
+    if (saved?.url === service && typeof saved.code === 'string' && saved.code) {
+      connection = {url:service,code:saved.code};
+      if (Array.isArray(saved.items)) {
+        entries = saved.items;
+        cached = true;
+      }
+    }
   } catch {}
   const button = (label, click, style = '') => {
     const b = document.createElement('button');
@@ -1930,7 +1936,6 @@ update();
   }
   function close() {
     if (busy) return;
-    ++request;
     code.value = '';
     screen('closed');
   }
@@ -1943,11 +1948,19 @@ update();
     get('tpl-hint').textContent = hint;
   }
   function forget(){
+    ++request;
+    cached = refreshing = false;
     connection = null; entries = []; selected = null;
     try {localStorage.removeItem(key);} catch {}
     form.reset();
     list.replaceChildren();
     actions.replaceChildren();
+  }
+  function remember(items) {
+    entries = items;
+    cached = true;
+    try {localStorage.setItem(key,JSON.stringify({...connection,items}));}
+    catch {if (mode === 'pending') feedback('仅本次有效');}
   }
   function field(el, label, text = '', type = 'text') {
     el.value = '';
@@ -1997,40 +2010,48 @@ update();
   }
   async function run(op, data = {}, config = connection) {
     if (busy) return;
-    const seq = ++request, previous = mode, reading = op === 'list' && previous !== 'connect';
+    const reading = op === 'list';
+    if (reading && refreshing) return;
+    const seq = ++request, previous = mode;
+    refreshing = reading;
     busy = !reading;
-    screen(reading ? 'list' : 'pending',op === 'copy' ? '正在生成' : '我的模板',msg);
-    add.hidden = true;
-    message(op === 'copy' ? '正在读取并插入 Notion…' : '正在同步…');
+    if (!reading) {
+      screen('pending',op === 'copy' ? '正在生成' : '我的模板',msg);
+      message(op === 'copy' ? '正在读取并插入 Notion…' : op === 'connect' ? '正在验证…' : '正在保存…');
+    }
     try {
       const res = await fetch(service+'/templates',{
         method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
         headers:{'Content-Type':'application/json',Authorization:'Bearer '+config.code},
-        body:JSON.stringify({op,...data}), signal:AbortSignal.timeout(90000)
+        body:JSON.stringify({op,...data}), signal:AbortSignal.timeout(reading ? 12000 : 90000)
       });
       const reply = await res.json();
       if (seq !== request) return;
       if (res.status === 401) {
         busy = false;
         forget();
+        if (mode === 'closed') return;
         connect('访问码无效，请重新输入');
-        code.focus();
+        if (!reading) code.focus();
         return;
       }
       if (!res.ok || !Array.isArray(reply.items)) throw new Error(reply.error || '无法同步模板');
       busy = false;
-      if (op === 'connect') {
-        connection = config;
-        try {localStorage.setItem(key,JSON.stringify(config));} catch {feedback('仅本次有效');}
-      }
-      entries = reply.items;
+      if (op === 'connect') connection = config;
+      if (reading && cached && JSON.stringify(entries) === JSON.stringify(reply.items)) return;
+      remember(reply.items);
+      if (reading && mode !== 'list') return;
       if (op === 'copy') {close();feedback('已插入 Notion');}
       else renderList();
     } catch (err) {
       if (seq !== request) return;
       busy = false;
+      if (reading) {
+        if (!cached && mode === 'list') message('无法加载模板',button('重试',open));
+        return;
+      }
       const retryEdit = previous === 'edit';
-      screen(reading ? 'list' : 'error','操作未完成',msg);
+      screen('error','操作未完成',msg);
       add.hidden = true;
       const error = err.name === 'Error' ? err.message :
         op === 'copy' ? '请先检查 Notion，避免重复插入' : '请检查网络和连接设置';
@@ -2039,12 +2060,19 @@ update();
         if (retryEdit) screen(previous,'编辑模板',form);
         else open();
       }));
+    } finally {
+      if (seq === request) refreshing = false;
     }
   }
   function open() {
     if (busy) return;
-    if (connection) run('list');
-    else connect();
+    if (!connection) return connect();
+    if (cached) renderList();
+    else {
+      screen('list','我的模板',msg);
+      message('');
+    }
+    run('list');
   }
   auth.onsubmit = e=>{
     e.preventDefault();
@@ -2086,6 +2114,8 @@ update();
   document.addEventListener('keydown',e=>{
     if (e.key === 'Escape' && !view.hidden && !busy) {close();trigger.focus();}
   });
+  // 已验证过的旧版本没有缓存，提前读取一次，避免首次悬停等待。
+  if (connection && !cached) run('list');
 })();
 
 </script></body>
