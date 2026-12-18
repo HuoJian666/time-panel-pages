@@ -120,7 +120,55 @@ main.compact{
   .compact .count{gap:4px;font-size:14px}
 }
 </style>
-</head>
+<style>#templates-open{position:absolute;left:36px;bottom:5px;width:26px;height:26px;display:grid;place-items:center;
+  background:#07121fcc;border-radius:50%;color:#eff8fa;box-shadow:inset 0 0 0 1px #ffffff30}
+#templates-open:hover,#templates-open[aria-expanded=true]{background:#07121ff0;color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#templates-open[aria-expanded=true] svg{transform:rotate(45deg)}
+#templates[hidden],#templates [hidden]{display:none}
+#templates{margin:0 clamp(9px,3vw,24px);height:110px;min-width:0;color:var(--ink);font-size:12px}
+#templates header,#tpl-form div,#tpl-actions,.tpl-card{display:flex;align-items:center;gap:6px}
+#templates header{height:36px;white-space:nowrap;max-width:calc(100% - 96px)}
+#templates strong{font-size:13px;overflow:hidden;text-overflow:ellipsis}
+#templates button,#templates input{font:inherit;color:inherit;min-width:0;border-radius:7px;height:29px}
+#templates button{flex-shrink:0;padding:0 6px}
+#templates button:hover{background:#ffffff18;color:var(--accent)}
+#templates button:disabled{opacity:.45;cursor:default}
+#templates #tpl-add,#templates #tpl-back{color:var(--accent)}
+#templates #tpl-back{font:22px/1 sans-serif}
+#templates #tpl-settings{font-size:15px;color:var(--sub)}
+#tpl-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 7px;max-height:64px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--track) transparent;overscroll-behavior:contain}
+.tpl-card,#tpl-actions button,#templates input{background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff1c;border-radius:7px}
+.tpl-card{gap:0;min-width:0}
+#templates .tpl-use{flex:1 1 auto;text-align:left;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.tpl-use svg{width:15px;height:15px;color:var(--accent);margin-right:6px;vertical-align:-3px}
+#templates .tpl-more{color:var(--sub);padding:0 7px}
+#tpl-form{display:grid;gap:6px}
+#templates input{width:100%;padding:0 8px;border:0;outline-color:var(--accent)}
+#templates input::placeholder{color:var(--sub)}
+#templates .primary{background:var(--accent);color:#10202a;font-weight:600;padding:0 13px}
+#tpl-actions{flex-wrap:wrap;gap:5px}
+#tpl-message{height:64px;display:flex;align-items:center;justify-content:center;text-align:center;gap:6px;color:var(--sub);overflow:auto;overflow-wrap:anywhere}
+#templates .danger{color:#ffafa1}
+@media(max-width:440px){
+ #templates header{max-width:none;gap:2px}
+ #templates header button{padding:0 4px}
+ #templates strong{max-width:90px;font-size:12px}
+ #templates{font-size:11px}
+ #tpl-list{grid-template-columns:minmax(0,1fr)}
+ #templates #tpl-settings{position:absolute;bottom:5px;left:63px;padding:0;width:24px;height:26px;background:#07121fcc}
+}
+@media(max-width:360px){
+ #templates #tpl-add{position:absolute;left:5px;bottom:37px;background:#07121fee;padding:0 8px;height:25px}
+ #templates #tpl-settings{left:61px}
+ #templates header{max-width:calc(100% - 80px)}
+ #templates #tpl-back{padding:0 2px}
+ #tpl-message{flex-direction:column;gap:2px}
+}
+@media(max-width:285px){
+ #templates-open{width:24px;height:24px;left:31px}
+ #templates #tpl-settings{left:56px}
+}
+</style></head>
 <body>
 <main>
   <section class="calendar" aria-label="日历">
@@ -1817,5 +1865,212 @@ document.addEventListener('visibilitychange',update);
 window.addEventListener('pageshow',update);
 update();
 </script>
-</body>
+<template id="template-ui">
+  <button id="templates-open" aria-label="我的模板" aria-expanded="false" aria-controls="templates">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg>
+  </button>
+  <section id="templates" hidden aria-label="模板管理">
+    <header><button id="tpl-back" aria-label="返回" hidden>‹</button><strong id="tpl-title">我的模板</strong>
+      <button id="tpl-add">添加模板</button><button id="tpl-settings" aria-label="连接设置" title="连接设置">⚙</button>
+    </header>
+    <div id="tpl-list"></div>
+    <form id="tpl-form" hidden>
+      <input id="tpl-input" required autocomplete="off">
+      <div><input id="tpl-value" autocomplete="off"><button class="primary" id="tpl-save">保存</button></div>
+    </form>
+    <div id="tpl-actions" hidden></div>
+    <div id="tpl-message" role="status" hidden></div>
+  </section>
+</template>
+<script>
+(() => {
+  const root = document.querySelector('main.compact');
+  if (!root) return;
+  const get = id => document.getElementById(id);
+  root.append(get('template-ui').content.cloneNode(true));
+  const trigger = get('templates-open'), view = get('templates');
+  const countdown = root.querySelector('.content');
+  const list = get('tpl-list'), actions = get('tpl-actions'), msg = get('tpl-message');
+  const form = get('tpl-form'), input = get('tpl-input'), value = get('tpl-value');
+  const back = get('tpl-back'), add = get('tpl-add'), settings = get('tpl-settings');
+  const key = 'timepanel.templates.connection.v1';
+  let connection, entries = [], selected, mode = 'closed', busy = false;
+  let opening, closing, request = 0;
+  try { connection = JSON.parse(localStorage.getItem(key)); } catch {}
+  const button = (label, click, style = '') => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.className = style;
+    b.onclick = click;
+    return b;
+  };
+
+  function screen(next, title, body) {
+    if (next !== 'list') clearTimeout(closing);
+    mode = next;
+    view.hidden = next === 'closed';
+    countdown.hidden = !view.hidden;
+    trigger.setAttribute('aria-expanded', String(!view.hidden));
+    trigger.setAttribute('aria-label', view.hidden ? '我的模板' : '返回倒计时');
+    get('tpl-title').textContent = title || '我的模板';
+    back.hidden = next === 'list' || next === 'closed' || busy;
+    settings.hidden = next !== 'list' || !connection || busy;
+    add.hidden = settings.hidden;
+    for (const el of [list, actions, msg, form]) el.hidden = el !== body;
+  }
+  function close() {
+    if (busy) return;
+    ++request;
+    screen('closed');
+  }
+  function message(text, action) {
+    msg.replaceChildren(text);
+    if (action) msg.append(action);
+  }
+  function connect() {
+    screen('connect', '连接模板库', form);
+    field(input,'模板服务地址（https://…）',connection?.url);
+    field(value,'面板访问码（非 Notion 密钥）','','password');
+    value.required = true;
+    get('tpl-save').textContent = '连接';
+    input.focus();
+  }
+  function field(el, label, text = '', type = 'text') {
+    el.value = '';
+    el.type = type;
+    el.placeholder = label;
+    el.setAttribute('aria-label',label);
+    el.maxLength = el === input ? 2048 : type === 'password' ? 256 : 64;
+    el.value = text;
+  }
+  function edit(item) {
+    selected = item;
+    screen('edit',item ? '编辑模板' : '添加模板',form);
+    field(input,'粘贴 Notion 块链接',item?.link);
+    field(value,'模板名称（可选）',item?.name);
+    value.required = false;
+    get('tpl-save').textContent = '保存';
+    input.focus();
+  }
+  function manage(item, index) {
+    selected = item;
+    screen('manage',item.name,actions);
+    const move = delta => button(delta < 0 ? '上移' : '下移',()=>run('move',{id:item.id,delta}));
+    const up = move(-1), down = move(1);
+    up.disabled = index === 0;
+    down.disabled = index === entries.length-1;
+    actions.replaceChildren(button('编辑',()=>edit(item)),up,down,
+      button('移除',()=>{
+        screen('confirm','移除收藏',msg);
+        message('保留 Notion 原文',button('确认移除',()=>run('remove',{id:item.id}),'danger'));
+      },'danger'));
+  }
+  function renderList() {
+    screen('list','我的模板',entries.length ? list : msg);
+    if (!entries.length) message('还没有模板，点击「添加模板」开始收藏');
+    list.replaceChildren();
+    entries.forEach((item,index)=>{
+      const card = document.createElement('div');
+      card.className = 'tpl-card';
+      const use = button(item.name,()=>run('copy',{id:item.id}),'tpl-use');
+      use.title = '插入「'+item.name+'」';
+      use.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="3"/><path d="M6 10l3 3 5-6"/></svg>');
+      const more = button('⋯',()=>manage(item,index),'tpl-more');
+      more.setAttribute('aria-label','管理'+item.name);
+      card.append(use,more);
+      list.append(card);
+    });
+  }
+  async function run(op, data = {}, config = connection) {
+    if (busy) return;
+    const seq = ++request, previous = mode, reading = op === 'list' && previous !== 'connect';
+    busy = !reading;
+    screen(reading ? 'list' : 'pending',op === 'copy' ? '正在生成' : '我的模板',msg);
+    add.hidden = true;
+    message(op === 'copy' ? '正在读取并插入 Notion…' : '正在同步…');
+    try {
+      const res = await fetch(config.url+'/templates',{
+        method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+config.code},
+        body:JSON.stringify({op,...data}), signal:AbortSignal.timeout(90000)
+      });
+      const reply = await res.json();
+      if (seq !== request) return;
+      if (!res.ok || !Array.isArray(reply.items)) throw new Error(reply.error || '无法同步模板');
+      busy = false;
+      if (previous === 'connect') {
+        connection = config;
+        value.value = '';
+        try {localStorage.setItem(key,JSON.stringify(config));} catch {feedback('仅本次有效');}
+      }
+      entries = reply.items;
+      if (op === 'copy') {close();feedback('已插入 Notion');}
+      else renderList();
+    } catch (err) {
+      if (seq !== request) return;
+      busy = false;
+      const retryEdit = previous === 'edit' || previous === 'connect';
+      screen(reading ? 'list' : 'error','操作未完成',msg);
+      add.hidden = true;
+      const error = err.name === 'Error' ? err.message :
+        op === 'copy' ? '请先检查 Notion，避免重复插入' : '请检查网络和连接设置';
+      message(error,button(retryEdit ? '修改' : '返回',()=>{
+        if (retryEdit) screen(previous,previous === 'edit' ? '编辑模板' : '连接模板库',form);
+        else if (reading) connect();
+        else open();
+      }));
+    }
+  }
+  function open() {
+    if (busy) return;
+    if (connection) run('list');
+    else {
+      screen('list','我的模板',msg);
+      message('跨设备使用你的模板',button('连接模板库',connect,'primary'));
+    }
+  }
+  form.onsubmit = e=>{
+    e.preventDefault();
+    if (mode === 'connect') {
+      try {
+        const url = new URL(input.value.trim());
+        if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' ||
+            url.search || url.hash || !value.value.trim()) throw Error();
+        run('connect',{}, {url:url.origin,code:value.value.trim()});
+      } catch {feedback('请检查连接地址');}
+    } else if (mode === 'edit') {
+      run('save',{id:selected?.id,link:input.value.trim(),name:value.value.trim()});
+    }
+  };
+  settings.onclick = ()=> {
+    screen('settings','连接设置',actions);
+    actions.replaceChildren(button('更换连接',connect),button('断开本机连接',()=>{
+      connection = null; entries = []; selected = null;
+      try {localStorage.removeItem(key);} catch {}
+      form.reset();
+      open();
+    }));
+  };
+  add.onclick = ()=>edit(null);
+  back.onclick = open;
+  trigger.onpointerenter = e=>{
+    if (e.pointerType === 'mouse' && view.hidden) opening = setTimeout(open,200);
+  };
+  trigger.onpointerleave = ()=>clearTimeout(opening);
+  trigger.onclick = e=>{
+    clearTimeout(opening);
+    if (view.hidden) open();
+    else close();
+  };
+  root.onpointerenter = ()=>clearTimeout(closing);
+  root.onpointerleave = e=>{
+    clearTimeout(opening);
+    if (e.pointerType === 'mouse' && mode === 'list') closing = setTimeout(close,300);
+  };
+  document.addEventListener('keydown',e=>{
+    if (e.key === 'Escape' && !view.hidden && !busy) {close();trigger.focus();}
+  });
+})();
+
+</script></body>
 </html>
