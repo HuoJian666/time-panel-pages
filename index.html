@@ -1923,6 +1923,11 @@ update();
   const back = get('tpl-back'), add = get('tpl-add'), settings = get('tpl-settings');
   const key = 'timepanel.templates.connection.v1';
   const service = 'https://timepanel-templates.huojian686.workers.dev';
+  const preconnect = document.createElement('link');
+  preconnect.rel = 'preconnect';
+  preconnect.href = service;
+  preconnect.crossOrigin = 'anonymous';
+  document.head.append(preconnect);
   const auth = get('tpl-auth'), code = get('tpl-code');
   let connection, entries = [], selected, mode = 'closed', busy = false;
   let hoverOpenedAt = -Infinity, request = 0, cached = false, refreshing = false;
@@ -2031,10 +2036,17 @@ update();
       list.append(card);
     });
   }
+  function post(data,config,timeout) {
+    return fetch(service+'/templates',{
+      method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+config.code},
+      body:JSON.stringify(data), signal:AbortSignal.timeout(timeout)
+    });
+  }
   async function run(op, data = {}, config = connection) {
     if (busy) return;
     const reading = op === 'list';
-    const inserting = op === 'copy' || op === 'blankTodo';
+    const inserting = op === 'copy';
     if (reading && refreshing) return;
     const seq = ++request, previous = mode;
     refreshing = reading;
@@ -2044,11 +2056,7 @@ update();
       message(inserting ? '正在插入 Notion…' : op === 'connect' ? '正在验证…' : '正在保存…');
     }
     try {
-      const res = await fetch(service+'/templates',{
-        method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
-        headers:{'Content-Type':'application/json',Authorization:'Bearer '+config.code},
-        body:JSON.stringify({op,...data}), signal:AbortSignal.timeout(reading ? 12000 : 90000)
-      });
+      const res = await post({op,...data},config,reading ? 12000 : 90000);
       const reply = await res.json();
       if (seq !== request) return;
       if (res.status === 401) {
@@ -2083,7 +2091,6 @@ update();
       if (op === 'connect') return connect(error);
       message(error,button(retryEdit ? '修改' : '返回',()=>{
         if (retryEdit) screen(previous,'编辑模板',form);
-        else if (op === 'blankTodo') close();
         else open();
       }));
     } finally {
@@ -2121,10 +2128,31 @@ update();
     }));
   };
   add.onclick = ()=>edit(null);
-  todo.onclick = ()=>{
-    if (connection) return run('blankTodo');
-    connect('验证后请返回倒计时，点击待办按钮插入');
-    code.focus();
+  todo.onclick = async ()=>{
+    if (busy) return;
+    if (!connection) {
+      connect('验证后请返回倒计时，点击待办按钮插入');
+      code.focus();
+      return;
+    }
+    ++request;
+    refreshing = false;
+    busy = true;
+    try {
+      const res = await post({op:'blankTodo',minimal:true},connection,35000);
+      if (res.status === 401) {
+        forget();
+        connect('访问码无效，请重新输入');
+        code.focus();
+        return;
+      }
+      const reply = await res.json();
+      if (!res.ok || !reply.copyId) feedback(reply.error || '请检查 Notion 中的待办');
+    } catch {
+      feedback('请检查 Notion 中的待办');
+    } finally {
+      busy = false;
+    }
   };
   back.onclick = open;
   // 内嵌浏览器可能同时报告触屏和鼠标，按实际输入方式切换菜单。
