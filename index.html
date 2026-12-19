@@ -120,9 +120,11 @@ main.compact{
   .compact .count{gap:4px;font-size:14px}
 }
 </style>
-<style>#templates-open{position:absolute;left:36px;bottom:5px;width:26px;height:26px;display:grid;place-items:center;
+<style>#templates-open,#todo-add{position:absolute;left:36px;bottom:5px;width:26px;height:26px;display:grid;place-items:center;
   background:#07121fcc;border-radius:50%;color:#eff8fa;box-shadow:inset 0 0 0 1px #ffffff30}
-#templates-open:hover,#templates-open[aria-expanded=true]{background:#07121ff0;color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#todo-add{left:67px}
+#todo-add[hidden]{display:none}
+#todo-add:hover,#templates-open:hover,#templates-open[aria-expanded=true]{background:#07121ff0;color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 #templates-open[aria-expanded=true] svg{transform:rotate(45deg)}
 #templates[hidden],#templates [hidden]{display:none}
 #templates{margin:0 clamp(9px,3vw,24px);height:110px;min-width:0;color:var(--ink);font-size:12px}
@@ -1885,6 +1887,11 @@ update();
   <button id="templates-open" aria-label="我的模板" aria-expanded="false" aria-controls="templates">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg>
   </button>
+  <button id="todo-add" aria-label="插入空白待办" title="在面板下方插入空白待办">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="2" y="2" width="12" height="12" rx="2"/><path d="m5 8 2 2 4-4"/>
+    </svg>
+  </button>
   <section id="templates" hidden aria-label="模板管理">
     <header><button id="tpl-back" aria-label="返回" hidden>‹</button><strong id="tpl-title" hidden></strong>
       <button id="tpl-add">添加模板</button><button id="tpl-settings" aria-label="连接设置" title="连接设置">⚙</button>
@@ -1909,6 +1916,7 @@ update();
   const get = id => document.getElementById(id);
   root.append(get('template-ui').content.cloneNode(true));
   const trigger = get('templates-open'), view = get('templates');
+  const todo = get('todo-add');
   const countdown = root.querySelector('.content');
   const list = get('tpl-list'), actions = get('tpl-actions'), msg = get('tpl-message');
   const form = get('tpl-form'), input = get('tpl-input'), value = get('tpl-value');
@@ -1939,6 +1947,7 @@ update();
   function screen(next, title, body) {
     mode = next;
     view.hidden = next === 'closed';
+    todo.hidden = !view.hidden;
     countdown.hidden = !view.hidden;
     trigger.setAttribute('aria-expanded', String(!view.hidden));
     trigger.setAttribute('aria-label', view.hidden ? '我的模板' : '返回倒计时');
@@ -2025,13 +2034,14 @@ update();
   async function run(op, data = {}, config = connection) {
     if (busy) return;
     const reading = op === 'list';
+    const inserting = op === 'copy' || op === 'blankTodo';
     if (reading && refreshing) return;
     const seq = ++request, previous = mode;
     refreshing = reading;
     busy = !reading;
     if (!reading) {
-      screen('pending',op === 'copy' ? '正在生成' : '我的模板',msg);
-      message(op === 'copy' ? '正在读取并插入 Notion…' : op === 'connect' ? '正在验证…' : '正在保存…');
+      screen('pending',inserting ? '正在生成' : '我的模板',msg);
+      message(inserting ? '正在插入 Notion…' : op === 'connect' ? '正在验证…' : '正在保存…');
     }
     try {
       const res = await fetch(service+'/templates',{
@@ -2050,13 +2060,13 @@ update();
         return;
       }
       if (!res.ok || !Array.isArray(reply.items)) throw new Error(reply.error || '无法同步模板');
-      if (op === 'copy' && !reply.copyId) throw new Error('插入未确认，请先检查 Notion，勿重复插入');
+      if (inserting && !reply.copyId) throw new Error('插入未确认，请先检查 Notion，勿重复插入');
       busy = false;
       if (op === 'connect') connection = config;
       if (reading && cached && JSON.stringify(entries) === JSON.stringify(reply.items)) return;
       remember(reply.items);
       if (reading && mode !== 'list') return;
-      if (op === 'copy') {close();feedback('已插入 Notion');}
+      if (inserting) {close();feedback('已插入 Notion');}
       else renderList();
     } catch (err) {
       if (seq !== request) return;
@@ -2069,10 +2079,11 @@ update();
       screen('error','操作未完成',msg);
       add.hidden = true;
       const error = err.name === 'Error' ? err.message :
-        op === 'copy' ? '请先检查 Notion，避免重复插入' : '请检查网络和连接设置';
+        inserting ? '请先检查 Notion，避免重复插入' : '请检查网络和连接设置';
       if (op === 'connect') return connect(error);
       message(error,button(retryEdit ? '修改' : '返回',()=>{
         if (retryEdit) screen(previous,'编辑模板',form);
+        else if (op === 'blankTodo') close();
         else open();
       }));
     } finally {
@@ -2110,6 +2121,11 @@ update();
     }));
   };
   add.onclick = ()=>edit(null);
+  todo.onclick = ()=>{
+    if (connection) return run('blankTodo');
+    connect('验证后请返回倒计时，点击待办按钮插入');
+    code.focus();
+  };
   back.onclick = open;
   // 内嵌浏览器可能同时报告触屏和鼠标，按实际输入方式切换菜单。
   function trackInput(e) {
